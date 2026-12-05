@@ -311,8 +311,9 @@ fn allow_listed<N: AsRef<str>, V: Into<AttributeValue>>(
 }
 
 /// A rendered QR code. Immutable and deterministic (no ids, no timestamps), so the `ETag` is
-/// stable.
-#[derive(Debug, Clone)]
+/// stable. Its `Debug` prints sizes and sensitivity only: the markup is a scannable copy of the
+/// payload, which may be a secret.
+#[derive(Clone)]
 pub struct Svg {
     attributes: Vec<(String, String)>,
     content: String,
@@ -321,6 +322,18 @@ pub struct Svg {
     width: Option<u32>,
     view_box: usize,
     xml_declaration: bool,
+}
+
+impl std::fmt::Debug for Svg {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Svg")
+            .field("sensitivity", &self.sensitivity)
+            .field("width", &self.width)
+            .field("view_box", &self.view_box)
+            .field("xml_declaration", &self.xml_declaration)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PartialEq for Svg {

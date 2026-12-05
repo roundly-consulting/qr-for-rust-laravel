@@ -317,3 +317,25 @@ fn pending_options_and_locks_match_php() {
     }
     mismatches.finish(cases.len());
 }
+
+#[test]
+fn debug_never_prints_a_scannable_copy_of_the_symbol() {
+    let otp = Otpauth::totp(SECRET, "jane@example.com", "Acme", OtpAlgorithm::Sha1, 6, 30).unwrap();
+    let pending = qr().make(otp);
+    let svg = pending.render().unwrap();
+    let matrix = pending.matrix().unwrap();
+    assert_eq!(svg.sensitivity(), Sensitivity::Secret);
+
+    let svg_debug = format!("{svg:?}");
+    assert!(!svg_debug.contains("<path"), "{svg_debug}");
+    assert!(!svg_debug.contains("modules"), "{svg_debug}");
+    assert!(svg_debug.contains("Secret"), "{svg_debug}");
+
+    let matrix_debug = format!("{matrix:?}");
+    assert!(!matrix_debug.contains("true"), "{matrix_debug}");
+    assert!(!matrix_debug.contains("modules"), "{matrix_debug}");
+    assert!(
+        matrix_debug.contains(&format!("size: {}", matrix.size())),
+        "{matrix_debug}"
+    );
+}

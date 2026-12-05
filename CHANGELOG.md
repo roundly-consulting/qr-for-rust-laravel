@@ -20,3 +20,9 @@ All notable changes to `qr-for-rust-laravel` are documented in this file. The fo
 - `laravel qr:make`, the boot-time `qr` settings check, the optional SVG cache store and the
   in-process matrix memo (public content only).
 - `testing::MatrixDecoder` to read a matrix back in tests.
+
+### Fixed
+
+- `qr:make -` encodes STDIN as raw bytes, like PHP, instead of replacing non-UTF-8 input with U+FFFD.
+- `Svg` and `QrMatrix` no longer print their markup or modules in `Debug`, so a secret payload
+  never reaches a log as a scannable copy.

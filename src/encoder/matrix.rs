@@ -39,12 +39,24 @@ pub struct EncodingInfo {
     pub error_correction_boosted: bool,
 }
 
-/// An immutable QR symbol: `size` × `size` modules, (0, 0) top-left, without the quiet zone.
-#[derive(Debug, Clone)]
+/// An immutable QR symbol: `size` × `size` modules, (0, 0) top-left, without the quiet zone. Its
+/// `Debug` prints the size and version only: the modules are a scannable copy of the payload.
+#[derive(Clone)]
 pub struct QrMatrix {
     size: usize,
     modules: Vec<bool>,
     info: EncodingInfo,
+}
+
+impl std::fmt::Debug for QrMatrix {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("QrMatrix")
+            .field("size", &self.size)
+            .field("version", &self.info.version)
+            .field("error_correction", &self.info.error_correction)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PartialEq for QrMatrix {
