@@ -20,6 +20,14 @@ All notable changes to `qr-for-rust-laravel` are documented in this file. The fo
 - `laravel qr:make`, the boot-time `qr` settings check, the optional SVG cache store and the
   in-process matrix memo (public content only).
 - `testing::MatrixDecoder` to read a matrix back in tests.
+- The `qr_code()` `MiniJinja` template function, the PHP twin's `<x-qr-code>` component: the same
+  options, attribute allow-list and `render_as` error (`InvalidOption::RenderAs`), named by
+  `QrConfig::template_function` (`qr.blade.component`).
+- `payloads::OtpAlgorithm` is re-exported, so hosts build TOTP/HOTP payloads without adding
+  `crypto-for-rust-laravel`.
+- `Helpers` is re-exported, so hosts call the enums' `label()` and `to_options()` without adding
+  `enums-for-rust-laravel`.
+- CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
 
 ### Fixed
 

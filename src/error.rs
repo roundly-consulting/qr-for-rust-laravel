@@ -190,6 +190,9 @@ pub enum InvalidOption {
     /// A console option that must be an integer.
     #[error("The --{0} option must be an integer.")]
     Integer(String),
+    /// The template function's `as` is neither `svg` nor `img`.
+    #[error("Invalid render mode: expected \"svg\" or \"img\".")]
+    RenderAs,
 }
 
 impl InvalidOption {
@@ -208,6 +211,7 @@ impl InvalidOption {
             Self::Eci(_) => "eci",
             Self::Color(_) => "color",
             Self::Integer(_) => "error",
+            Self::RenderAs => "render_as",
         }
     }
 
@@ -225,6 +229,7 @@ impl InvalidOption {
             Self::OutOfBounds { .. } => "module",
             Self::Eci(_) => "eci",
             Self::Color(option) | Self::Integer(option) => option,
+            Self::RenderAs => "as",
         }
     }
 }

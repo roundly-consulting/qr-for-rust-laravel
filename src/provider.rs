@@ -4,7 +4,8 @@ use laravel::foundation::ServiceProvider;
 
 use crate::{QrConfig, QrManager};
 
-/// Registers the package: its config, translations, the manager and the `qr:make` command.
+/// Registers the package: its config, translations, the manager, the `qr_code()` template
+/// function and the `qr:make` command.
 /// Booting checks every `qr` setting, so a bad value stops the deploy instead of the first
 /// request.
 #[derive(Debug, Clone, Copy, Default)]
@@ -18,6 +19,15 @@ impl ServiceProvider for QrServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         crate::register_translations();
+        // An invalid name registers nothing here; `boot` then names the setting.
+        let function = app
+            .config()
+            .section::<QrConfig>()
+            .template_function()
+            .map(str::to_owned);
+        if let Some(name) = function.filter(|_| app.config().section::<QrConfig>().check().is_ok()) {
+            crate::template::register(app.views(), name);
+        }
         app.instance(QrManager);
         app.discover(env!("CARGO_CRATE_NAME"));
     }

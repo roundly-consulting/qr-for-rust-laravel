@@ -283,7 +283,7 @@ impl From<bool> for AttributeValue {
     }
 }
 
-fn allowed_attribute(name: &str) -> bool {
+pub(crate) fn allowed_attribute(name: &str) -> bool {
     let tail_ok = |tail: &str, digits_and_dash: bool| {
         !tail.is_empty()
             && tail

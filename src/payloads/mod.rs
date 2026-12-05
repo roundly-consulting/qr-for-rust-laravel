@@ -9,6 +9,9 @@ mod wifi;
 use serde::Serialize;
 
 pub use contact::{Geo, Phone, Sms, VCard, VCardBuilder};
+/// The algorithm [`Otpauth::totp`] and [`Otpauth::hotp`] take, re-exported so hosts don't add
+/// `crypto-for-rust-laravel` for it.
+pub use crypto_for_rust_laravel::otp::OtpAlgorithm;
 pub use otpauth::Otpauth;
 pub use text::{Email, Text, Url};
 pub use wifi::Wifi;

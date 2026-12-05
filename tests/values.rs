@@ -104,8 +104,8 @@ fn payload(payload_type: &str, field: &str, problem: Problem) -> QrError {
     InvalidPayload::new(payload_type, field, problem).into()
 }
 
-fn error(name: &str) -> Option<QrError> {
-    Some(match name {
+fn error(name: &str) -> QrError {
+    match name {
         "versionRange" => InvalidOption::VersionRange { min: 0, max: 41 }.into(),
         "mask" => InvalidOption::Mask(9).into(),
         "size" => InvalidOption::Size(0).into(),
@@ -122,8 +122,7 @@ fn error(name: &str) -> Option<QrError> {
         .into(),
         "outOfBounds" => InvalidOption::OutOfBounds { x: -1, y: 30, size: 21 }.into(),
         "eci" => InvalidOption::Eci(1_000_000).into(),
-        // Blade's `<x-qr as="…">` isn't ported.
-        "renderAs" => return None,
+        "renderAs" => InvalidOption::RenderAs.into(),
         "color" => InvalidOption::Color("finderColor".to_owned()).into(),
         "required" => payload("Wifi", "ssid", Problem::Required),
         "tooLong" => payload("EPC", "name", Problem::TooLong(70)),
@@ -185,7 +184,7 @@ fn error(name: &str) -> Option<QrError> {
         "decodeErrorCorrection" => MatrixDecode::ErrorCorrection(3).into(),
         "decodeSegment" => MatrixDecode::Segment("unknown mode indicator").into(),
         other => panic!("unknown error {other}"),
-    })
+    }
 }
 
 #[test]
@@ -196,7 +195,7 @@ fn every_error_matches_php_in_both_languages() {
     let mut compared = 0;
     for case in cases {
         let name = case["name"].as_str().unwrap();
-        let Some(error) = error(name) else { continue };
+        let error = error(name);
         let mut actual = common::error_json(&error);
         actual["name"] = name.into();
         // Registers the translations as any qr call would.
@@ -208,16 +207,13 @@ fn every_error_matches_php_in_both_languages() {
         mismatches.check(name, case, &actual);
         compared += 1;
     }
-    assert_eq!(compared, cases.len() - 1);
+    assert_eq!(compared, cases.len());
     mismatches.finish(compared);
 }
 
 #[test]
 fn http_statuses_follow_the_error_kind() {
-    assert_eq!(laravel::Error::from(error("required").unwrap()).status().as_u16(), 422);
-    assert_eq!(
-        laravel::Error::from(error("decodeSize").unwrap()).status().as_u16(),
-        422
-    );
-    assert_eq!(laravel::Error::from(error("config").unwrap()).status().as_u16(), 500);
+    assert_eq!(laravel::Error::from(error("required")).status().as_u16(), 422);
+    assert_eq!(laravel::Error::from(error("decodeSize")).status().as_u16(), 422);
+    assert_eq!(laravel::Error::from(error("config")).status().as_u16(), 500);
 }

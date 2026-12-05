@@ -36,6 +36,7 @@ mod php;
 mod provider;
 pub mod rules;
 pub mod svg;
+mod template;
 pub mod testing;
 
 use laravel::embed::Embedded;
@@ -52,6 +53,10 @@ pub use payloads::{Payload, PayloadRequirements};
 pub use pending::PendingQr;
 pub use provider::QrServiceProvider;
 pub use svg::{Svg, SvgOptions};
+
+/// The derive and trait behind the enums' `label()` and `to_options()`: import it to call them
+/// without adding `enums-for-rust-laravel`.
+pub use enums_for_rust_laravel::Helpers;
 
 /// The translation namespace: `qr::qr.title`.
 pub const NAMESPACE: &str = "qr";

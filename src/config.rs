@@ -124,6 +124,11 @@ pub struct QrConfig {
     /// Whether PAY by square text is transliterated to ASCII (`QR_BYSQUARE_DEBURR`).
     #[env("QR_BYSQUARE_DEBURR", default = true)]
     pub bysquare_deburr: bool,
+
+    /// The name of the `MiniJinja` template function that renders a code (`qr.blade.component`,
+    /// the PHP twin's `<x-qr-code>` alias): `qr_code` by default; `None` or blank registers none.
+    #[section(default = "qr_code")]
+    pub template_function: Option<String>,
 }
 
 impl QrConfig {
@@ -132,6 +137,13 @@ impl QrConfig {
         Context::current()
             .and_then(|_| laravel::config().get::<Self>().cloned())
             .unwrap_or_default()
+    }
+
+    /// The template function name to register, `None` when it is unset or blank.
+    pub fn template_function(&self) -> Option<&str> {
+        self.template_function
+            .as_deref()
+            .filter(|name| !crate::php::trim(name).is_empty())
     }
 
     /// The default level (Medium when the setting doesn't parse; the boot check reports it).
@@ -224,6 +236,14 @@ impl QrConfig {
                 "expected an integer between 1 and 31536000",
             ));
         }
+        if let Some(name) = self.template_function()
+            && !is_function_name(name)
+        {
+            return Err(QrError::config(
+                "qr.blade.component",
+                "expected null or a template function name such as \"qr_code\"",
+            ));
+        }
         Ok(())
     }
 
@@ -234,4 +254,13 @@ impl QrConfig {
             .ok()
             .or_else(|| Color::parse(default, "color").ok())
     }
+}
+
+/// A `MiniJinja` identifier: a letter or `_`, then letters, digits or `_`.
+fn is_function_name(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
