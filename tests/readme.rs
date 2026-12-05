@@ -1,62 +1,48 @@
 //! The README's usage example, run as written.
 
-use std::sync::Arc;
-
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
+use money_for_rust_laravel::Money;
+use qr_for_rust_laravel::payments::EpcPayment;
+use qr_for_rust_laravel::{DataUriEncoding, ErrorCorrection, QrServiceProvider, Svg, qr};
 
 fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
+    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), QrServiceProvider).create()
 }
 
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
+async fn table_qr(table: u64) -> laravel::Result<Svg> {
+    Ok(qr().url(format!("https://example.com/menu/{table}"))?.svg().await?)
 }
 
 #[laravel::test(app = create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let svg = qr()
+        .url("https://example.com/menu/12")?
+        .size(Some(240))?
+        .error_correction(ErrorCorrection::Quartile)
+        .title("Scan to order")
+        .svg()
+        .await?;
+    let markup = svg.to_markup();
+    assert!(markup.starts_with("<svg"));
+    assert!(markup.contains(r#"width="240""#));
+    assert!(markup.contains("<title>Scan to order</title>"));
+    assert!(
+        qr().url("https://example.com")?
+            .to_data_uri(DataUriEncoding::Percent)?
+            .starts_with("data:image/svg+xml;charset=utf-8,")
+    );
+    let response = laravel::http::IntoResponse::into_response(table_qr(7).await?);
+    assert_eq!(response.headers()["content-type"], "image/svg+xml; charset=utf-8");
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    let payment = EpcPayment::builder("VetClinic s.r.o.", "SK96 1100 0000 0029 1859 9669")
+        .amount(Money::of_minor(12550, "EUR")?)
+        .reference("RF18539007547034")
+        .build()?;
+    assert!(qr().epc(payment).svg().await?.to_markup().contains("SEPA"));
+    let uri = "otpauth://totp/Acme:jane?secret=JBSWY3DPEHPK3PXP&issuer=Acme";
+    let secret = qr().otpauth(uri)?.svg().await?;
+    let response = laravel::http::IntoResponse::into_response(secret);
+    assert_eq!(response.headers()["cache-control"], "max-age=0, no-store, private");
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }
