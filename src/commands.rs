@@ -58,10 +58,9 @@ pub async fn make(
     let data = if data == "-" {
         let mut bytes = Vec::new();
         tokio::io::stdin().take(MAX_STDIN_BYTES).read_to_end(&mut bytes).await?;
-        let text = String::from_utf8_lossy(&bytes).into_owned();
-        text.trim_end_matches(['\r', '\n']).to_owned()
+        stdin_data(bytes)
     } else {
-        data
+        data.into_bytes()
     };
     let options = Options {
         ecc,
@@ -250,5 +249,32 @@ fn print_info(console: &mut Console, info: &EncodingInfo) {
     ];
     for (label, value) in rows {
         console.line(format!("{label}: {value}"));
+    }
+}
+
+/// The STDIN payload: PHP `rtrim($data, "\r\n")` on the raw bytes, so non-UTF-8 input (Latin-1,
+/// Shift JIS, binary) is encoded as it is.
+fn stdin_data(mut bytes: Vec<u8>) -> Vec<u8> {
+    while bytes.last().is_some_and(|byte| matches!(byte, b'\r' | b'\n')) {
+        bytes.pop();
+    }
+    bytes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stdin_keeps_the_raw_bytes_and_strips_trailing_newlines() {
+        assert_eq!(stdin_data(b"HELLO\r\n\n".to_vec()), b"HELLO".to_vec());
+        // Latin-1 "café" and a Shift JIS byte pair: passed on as they are, like PHP.
+        assert_eq!(
+            stdin_data(vec![b'c', b'a', b'f', 0xE9, b'\n']),
+            vec![b'c', b'a', b'f', 0xE9]
+        );
+        assert_eq!(stdin_data(vec![0x82, 0xA0, b'\r']), vec![0x82, 0xA0]);
+        assert_eq!(stdin_data(b"\r\nA\n\r".to_vec()), b"\r\nA".to_vec());
+        assert_eq!(stdin_data(b"\n\n".to_vec()), Vec::<u8>::new());
     }
 }
