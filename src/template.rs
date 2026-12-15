@@ -109,7 +109,6 @@ fn attributes(kwargs: &Kwargs) -> Result<Vec<(String, AttributeValue)>, Error> {
 fn attribute(name: &str, value: &Value) -> Option<AttributeValue> {
     match value.kind() {
         ValueKind::Bool => value.is_true().then(|| AttributeValue::from(name)),
-        ValueKind::Undefined | ValueKind::None => None,
         ValueKind::Number => Some(i64::try_from(value.clone()).map_or_else(
             |_| f64::try_from(value.clone()).map_or_else(|_| value.to_string().into(), AttributeValue::from),
             AttributeValue::from,
@@ -118,7 +117,7 @@ fn attribute(name: &str, value: &Value) -> Option<AttributeValue> {
         ValueKind::Bytes => value
             .as_bytes()
             .map(|bytes| String::from_utf8_lossy(bytes).into_owned().into()),
-        // Like the PHP component's `is_scalar()`: sequences, maps and objects are dropped.
+        // Like the PHP component's `is_scalar()`: `none`, sequences, maps and objects drop it.
         _ => None,
     }
 }
