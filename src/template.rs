@@ -79,7 +79,8 @@ fn markup(data: &str, kwargs: &Kwargs) -> Result<String, Error> {
 }
 
 /// The allow-listed attributes: the other keyword arguments first, then the `attributes` map.
-/// `true` stands for the name itself (`aria-hidden="aria-hidden"`); `false` and `none` drop it.
+/// `true` stands for the name itself (`aria-hidden="aria-hidden"`); `false`, `none` and
+/// non-scalar values (sequences, maps, objects) drop it.
 fn attributes(kwargs: &Kwargs) -> Result<Vec<(String, AttributeValue)>, Error> {
     let mut pairs = Vec::new();
     for name in kwargs.args().filter(|name| !OPTIONS.contains(name)) {
@@ -113,7 +114,12 @@ fn attribute(name: &str, value: &Value) -> Option<AttributeValue> {
             |_| f64::try_from(value.clone()).map_or_else(|_| value.to_string().into(), AttributeValue::from),
             AttributeValue::from,
         )),
-        _ => Some(value.as_str().map_or_else(|| value.to_string(), str::to_owned).into()),
+        ValueKind::String => value.as_str().map(AttributeValue::from),
+        ValueKind::Bytes => value
+            .as_bytes()
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned().into()),
+        // Like the PHP component's `is_scalar()`: sequences, maps and objects are dropped.
+        _ => None,
     }
 }
 

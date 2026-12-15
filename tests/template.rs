@@ -145,6 +145,14 @@ async fn attributes_must_be_a_map_and_drop_false_or_none(_app: Application) -> l
 }
 
 #[laravel::test(app = create)]
+async fn drops_attributes_that_are_not_scalar(_app: Application) -> laravel::Result<()> {
+    let html = render("nested")?;
+    assert!(html.contains(r#"data-ok="y""#), "{html}");
+    assert!(!html.contains("data-ids") && !html.contains("data-map"), "{html}");
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn a_repeated_img_attribute_renders_once_last_wins(_app: Application) -> laravel::Result<()> {
     let html = render("img_class")?;
     assert!(html.contains(r#"class="b""#), "{html}");
