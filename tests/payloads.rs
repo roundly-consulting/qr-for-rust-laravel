@@ -339,3 +339,12 @@ fn debug_never_prints_a_scannable_copy_of_the_symbol() {
         "{matrix_debug}"
     );
 }
+
+#[test]
+fn fits_refuses_a_version_window_the_payload_closes_like_matrix() {
+    // EPC caps the version at 13, so a 14–20 window is empty: PHP's fits() throws here too.
+    let pending = qr().epc(epc_payment()).versions(14, 20).unwrap();
+    let expected = QrError::from(qr_for_rust_laravel::InvalidOption::VersionRange { min: 14, max: 13 });
+    assert_eq!(pending.matrix().unwrap_err().to_string(), expected.to_string());
+    assert_eq!(pending.fits().unwrap_err().to_string(), expected.to_string());
+}

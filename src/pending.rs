@@ -355,7 +355,8 @@ impl PendingQr {
     ///
     /// # Errors
     ///
-    /// When the payload can't be written, an option is locked, or the configuration is invalid.
+    /// When the payload can't be written, an option is locked, the configuration is invalid, or
+    /// the version window is empty (as [`PendingQr::matrix`]).
     pub fn fits(&self) -> Result<bool, QrError> {
         let data = self.payload.to_qr_bytes()?;
         Ok(Encoder.fits(&data, &self.encode_options()?))
@@ -475,7 +476,7 @@ impl PendingQr {
             requirements.boost_error_correction,
         )?;
         let max_version = self.max_version.unwrap_or(config.max_version);
-        Ok(EncodeOptions {
+        let options = EncodeOptions {
             error_correction: self
                 .error_correction
                 .or(requirements.error_correction)
@@ -493,7 +494,10 @@ impl PendingQr {
                 .or(requirements.segmentation)
                 .unwrap_or(Segmentation::Optimal),
             kanji: self.kanji.unwrap_or(config.kanji),
-        })
+        };
+        // PHP's `EncodeOptions` constructor throws here, so `fits()` fails as `matrix()` does.
+        options.validate()?;
+        Ok(options)
     }
 
     fn svg_options(&self) -> Result<SvgOptions, QrError> {

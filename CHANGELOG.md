@@ -37,3 +37,4 @@ All notable changes to `qr-for-rust-laravel` are documented in this file. The fo
 - `download()` keeps its `Content-Disposition` for a name with nothing to transliterate (such as `日本`): the ASCII `filename=` fallback is `qr-code.svg` (PHP threw here; fixed in both).
 - `Svg::to_img_tag` (and `qr_code(as="img")`) renders a repeated attribute once, last value in the first place, like PHP's array and `with_attributes`.
 - `qr_code()` drops non-scalar attribute values (sequences, maps, objects) like the PHP component's `is_scalar()`, instead of printing them.
+- `PendingQr::fits()` fails with `InvalidOption::VersionRange` for an empty version window (such as EPC's cap of 13 under `versions(14, 20)`), as `matrix()` and PHP do, instead of returning `Ok(false)`.
