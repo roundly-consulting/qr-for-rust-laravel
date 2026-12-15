@@ -236,15 +236,53 @@ impl AttributeValue {
     }
 }
 
-/// PHP's `(string)` of a float: the shortest round-trip form.
+/// PHP's `(string)` of a float under the default `precision=14` (`zend_gcvt`): 14 significant
+/// digits, trailing zeros dropped, and the `1.0E+15` / `1.0E-5` form when the decimal point
+/// lies past the 14th digit or more than four places after it.
 fn php_float(value: f64) -> String {
+    /// PHP's default `precision` ini setting.
+    const PRECISION: i32 = 14;
     if value.is_nan() {
-        "NAN".to_owned()
-    } else if value.is_infinite() {
-        if value > 0.0 { "INF" } else { "-INF" }.to_owned()
-    } else {
-        format!("{value}")
+        return "NAN".to_owned();
     }
+    if value.is_infinite() {
+        return if value > 0.0 { "INF" } else { "-INF" }.to_owned();
+    }
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    if value == 0.0 {
+        return format!("{sign}0");
+    }
+    // `d.ddddddddddddde<exponent>`, correctly rounded to 14 significant digits.
+    let scientific = format!("{:.*e}", (PRECISION - 1) as usize, value.abs());
+    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((scientific.as_str(), "0"));
+    let digits = mantissa.replace('.', "");
+    let digits = digits.trim_end_matches('0');
+    let digits = if digits.is_empty() { "0" } else { digits };
+    // Where the decimal point sits relative to the first digit, as `zend_dtoa`'s `decpt`.
+    let point = exponent.parse::<i32>().unwrap_or(0) + 1;
+    let mut out = sign.to_owned();
+    if !(-3..=PRECISION).contains(&point) {
+        let exponent = point - 1;
+        let (first, rest) = digits.split_at(1);
+        let rest = if rest.is_empty() { "0" } else { rest };
+        let exponent_sign = if exponent < 0 { '-' } else { '+' };
+        let _ = write!(out, "{first}.{rest}E{exponent_sign}{}", exponent.unsigned_abs());
+    } else if point <= 0 {
+        out.push_str("0.");
+        out.push_str(&"0".repeat(point.unsigned_abs() as usize));
+        out.push_str(digits);
+    } else {
+        let point = point.unsigned_abs() as usize;
+        if digits.len() > point {
+            out.push_str(&digits[..point]);
+            out.push('.');
+            out.push_str(&digits[point..]);
+        } else {
+            out.push_str(digits);
+            out.push_str(&"0".repeat(point - digits.len()));
+        }
+    }
+    out
 }
 
 impl From<&str> for AttributeValue {

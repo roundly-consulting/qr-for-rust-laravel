@@ -446,3 +446,33 @@ fn a_repeated_img_attribute_keeps_the_last_value_in_the_first_place() {
     assert!(tag.ends_with(r#" class="b" id="two">"#), "{tag}");
     assert_eq!(tag.matches("class=").count(), 1, "{tag}");
 }
+
+#[test]
+fn float_attributes_print_as_php_casts_them_to_string() {
+    let [(_, hello), _] = matrices();
+    let svg = svg::render(&hello, &SvgOptions::default(), None, None, Sensitivity::Public).unwrap();
+    // PHP's `(string) $float` with the default `precision=14`.
+    for (value, php) in [
+        (0.1 + 0.2, "0.3"),
+        (1e15, "1.0E+15"),
+        (1e14, "1.0E+14"),
+        (1e13, "10000000000000"),
+        (1e-5, "1.0E-5"),
+        (1e-4, "0.0001"),
+        (1.5, "1.5"),
+        (2.0, "2"),
+        (-0.0, "-0"),
+        (123_456_789_012_345.0, "1.2345678901234E+14"),
+        (0.000_123_456_789, "0.000123456789"),
+        (-1.5e-7, "-1.5E-7"),
+        (1e25, "1.0E+25"),
+        (99_999_999_999_999.5, "1.0E+14"),
+        (0.1, "0.1"),
+        (f64::NAN, "NAN"),
+        (f64::INFINITY, "INF"),
+        (f64::NEG_INFINITY, "-INF"),
+    ] {
+        let markup = svg.clone().with_attributes([("data-x", value)]).unwrap().to_markup();
+        assert!(markup.contains(&format!(r#"data-x="{php}""#)), "{value:?} → {php}");
+    }
+}
