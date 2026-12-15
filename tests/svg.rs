@@ -435,3 +435,14 @@ fn a_name_with_nothing_to_transliterate_still_downloads(_app: Application) {
         );
     }
 }
+
+#[test]
+fn a_repeated_img_attribute_keeps_the_last_value_in_the_first_place() {
+    let [(_, hello), _] = matrices();
+    let svg = svg::render(&hello, &SvgOptions::default(), None, None, Sensitivity::Public).unwrap();
+    let tag = svg
+        .to_img_tag(None, [("class", "a"), ("id", "one"), ("class", "b"), ("id", "two")])
+        .unwrap();
+    assert!(tag.ends_with(r#" class="b" id="two">"#), "{tag}");
+    assert_eq!(tag.matches("class=").count(), 1, "{tag}");
+}

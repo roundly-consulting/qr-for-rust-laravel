@@ -35,3 +35,4 @@ All notable changes to `qr-for-rust-laravel` are documented in this file. The fo
 - `Svg` and `QrMatrix` no longer print their markup or modules in `Debug`, so a secret payload
   never reaches a log as a scannable copy.
 - `download()` keeps its `Content-Disposition` for a name with nothing to transliterate (such as `日本`): the ASCII `filename=` fallback is `qr-code.svg` (PHP threw here; fixed in both).
+- `Svg::to_img_tag` (and `qr_code(as="img")`) renders a repeated attribute once, last value in the first place, like PHP's array and `with_attributes`.

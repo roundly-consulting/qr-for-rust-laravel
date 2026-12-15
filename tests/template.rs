@@ -143,3 +143,11 @@ async fn attributes_must_be_a_map_and_drop_false_or_none(_app: Application) -> l
     assert!(!html.contains("data-off") && !html.contains("data-none"), "{html}");
     Ok(())
 }
+
+#[laravel::test(app = create)]
+async fn a_repeated_img_attribute_renders_once_last_wins(_app: Application) -> laravel::Result<()> {
+    let html = render("img_class")?;
+    assert!(html.contains(r#"class="b""#), "{html}");
+    assert_eq!(html.matches("class=").count(), 1, "{html}");
+    Ok(())
+}

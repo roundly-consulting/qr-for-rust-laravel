@@ -298,16 +298,21 @@ pub(crate) fn allowed_attribute(name: &str) -> bool {
 fn allow_listed<N: AsRef<str>, V: Into<AttributeValue>>(
     attributes: impl IntoIterator<Item = (N, V)>,
 ) -> Result<Vec<(String, String)>, QrError> {
-    attributes
-        .into_iter()
-        .map(|(name, value)| {
-            let name = name.as_ref();
-            if !allowed_attribute(name) {
-                return Err(InvalidOption::Attribute.into());
-            }
-            Ok((name.to_owned(), escape(&value.into().render())))
-        })
-        .collect()
+    let mut clean: Vec<(String, String)> = Vec::new();
+    for (name, value) in attributes {
+        let name = name.as_ref();
+        if !allowed_attribute(name) {
+            return Err(InvalidOption::Attribute.into());
+        }
+        let value = escape(&value.into().render());
+        // A PHP array: a repeated name keeps its first place and takes the last value.
+        if let Some(slot) = clean.iter_mut().find(|(existing, _)| existing == name) {
+            slot.1 = value;
+        } else {
+            clean.push((name.to_owned(), value));
+        }
+    }
+    Ok(clean)
 }
 
 /// A rendered QR code. Immutable and deterministic (no ids, no timestamps), so the `ETag` is
@@ -399,7 +404,8 @@ impl Svg {
     }
 
     /// An `<img>` tag carrying the SVG as a percent-encoded data URI. Extra attributes are
-    /// allow-listed (`class`, `style`, `id`, `data-*`, `aria-*`) and escaped.
+    /// allow-listed (`class`, `style`, `id`, `data-*`, `aria-*`) and escaped; a repeated name
+    /// keeps its first place and takes the last value.
     ///
     /// Fails for an attribute outside the allow-list.
     pub fn to_img_tag<N: AsRef<str>, V: Into<AttributeValue>>(
