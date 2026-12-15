@@ -422,3 +422,16 @@ async fn binary_inputs_never_share_a_cache_entry(app: Application) {
     assert_eq!(other, qr().text(b"\xfe".to_vec()).render().unwrap().to_markup());
     assert_ne!(one, other);
 }
+
+#[laravel::test(app = app)]
+fn a_name_with_nothing_to_transliterate_still_downloads(_app: Application) {
+    let svg = qr().text("Download me").render().unwrap();
+    for (filename, encoded) in [("日本", "%E6%97%A5%E6%9C%AC"), ("😀", "%F0%9F%98%80")] {
+        let header = svg.download(filename).headers().get("content-disposition").cloned();
+        assert_eq!(
+            header.map(|value| value.to_str().unwrap().to_owned()),
+            Some(format!("attachment; filename=qr-code.svg; filename*=utf-8''{encoded}")),
+            "{filename}"
+        );
+    }
+}

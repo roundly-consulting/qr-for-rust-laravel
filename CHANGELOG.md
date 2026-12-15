@@ -34,3 +34,4 @@ All notable changes to `qr-for-rust-laravel` are documented in this file. The fo
 - `qr:make -` encodes STDIN as raw bytes, like PHP, instead of replacing non-UTF-8 input with U+FFFD.
 - `Svg` and `QrMatrix` no longer print their markup or modules in `Debug`, so a secret payload
   never reaches a log as a scannable copy.
+- `download()` keeps its `Content-Disposition` for a name with nothing to transliterate (such as `日本`): the ASCII `filename=` fallback is `qr-code.svg` (PHP threw here; fixed in both).

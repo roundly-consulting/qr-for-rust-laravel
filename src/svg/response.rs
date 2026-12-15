@@ -124,8 +124,9 @@ fn content_disposition(disposition: &str, filename: &str) -> String {
         })
         .collect();
     let mut fallback = filename_fallback(&filename);
-    if fallback.is_empty() {
-        fallback.clone_from(&filename);
+    if fallback.is_empty() && !filename.is_empty() {
+        // Nothing transliterated (e.g. "日本"): the fallback must still be ASCII.
+        "qr-code.svg".clone_into(&mut fallback);
     }
     let mut header = format!("{disposition}; filename={}", quote(&fallback));
     if filename != fallback {
