@@ -979,7 +979,7 @@ mod codec {
     const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHIJKLMNOPQRSTUV";
 
     fn crc32(data: &[u8]) -> [u8; 4] {
-        crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(data).to_le_bytes()
+        crc32fast::hash(data).to_le_bytes()
     }
 
     pub(super) fn encode(serialized: &str, version: BySquareVersion) -> Result<String, QrError> {

@@ -29,6 +29,11 @@ All notable changes to `qr-for-rust-laravel` are documented in this file. The fo
   `enums-for-rust-laravel`.
 - CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`). The PAY by square CRC-32 uses `crc32fast`
+  (`crc` left Laravel Rust's tree with sqlx).
+
 ### Fixed
 
 - `Svg::matrix()` returns `Result<&QrMatrix, QrError>` and works on a cache-store hit: the
