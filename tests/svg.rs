@@ -402,13 +402,18 @@ async fn the_cache_store_serves_public_codes_and_skips_secrets(app: Application)
     let first = qr().text("cached").svg().await.unwrap();
     let again = qr().text("cached").svg().await.unwrap();
     assert_eq!(again.to_markup(), first.to_markup());
-    assert!(again.matrix().is_none(), "the second render comes from the store");
+    let fresh = qr().text("cached").matrix().unwrap();
+    let restored = again
+        .matrix()
+        .expect("a store hit re-encodes its matrix on demand, as PHP");
+    assert_eq!(restored.size(), fresh.size());
+    assert_eq!(restored.rows(), fresh.rows());
     let secret = qr()
         .wifi("Home", Some("secret-pass"), qr_for_rust_laravel::WifiSecurity::Wpa)
         .unwrap();
-    assert!(secret.svg().await.unwrap().matrix().is_some());
+    assert!(secret.svg().await.unwrap().matrix().is_ok());
     assert!(
-        secret.svg().await.unwrap().matrix().is_some(),
+        secret.svg().await.unwrap().matrix().is_ok(),
         "secrets never enter the store"
     );
 }

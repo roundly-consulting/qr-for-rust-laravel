@@ -5,7 +5,7 @@ mod paths;
 mod response;
 
 use std::fmt::Write as _;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crypto_for_rust_laravel::codec::base64;
 use crypto_for_rust_laravel::hash::{Digest, HashAlgorithm};
@@ -127,7 +127,7 @@ pub fn render(
     Ok(Svg {
         attributes,
         content,
-        matrix: Some(Arc::new(matrix.clone())),
+        matrix: MatrixSource::Ready(Arc::new(matrix.clone())),
         sensitivity,
         width: options.size,
         view_box,
@@ -353,6 +353,21 @@ fn allow_listed<N: AsRef<str>, V: Into<AttributeValue>>(
     Ok(clean)
 }
 
+/// Re-encodes the matrix behind a cache-store hit (PHP: the `Closure(): QrMatrix` that
+/// `SvgCache::remember` hands `Svg::fromCachePayload`).
+pub(crate) type Reencode = Arc<dyn Fn() -> Result<Arc<QrMatrix>, QrError> + Send + Sync>;
+
+/// Where an SVG's matrix comes from: the render that made it, or a lazy re-encode for an SVG
+/// restored from the cache store (encoded at most once, on the first `matrix()` call).
+#[derive(Clone)]
+enum MatrixSource {
+    Ready(Arc<QrMatrix>),
+    Lazy {
+        cell: OnceLock<Arc<QrMatrix>>,
+        encode: Reencode,
+    },
+}
+
 /// A rendered QR code. Immutable and deterministic (no ids, no timestamps), so the `ETag` is
 /// stable. Its `Debug` prints sizes and sensitivity only: the markup is a scannable copy of the
 /// payload, which may be a secret.
@@ -360,7 +375,7 @@ fn allow_listed<N: AsRef<str>, V: Into<AttributeValue>>(
 pub struct Svg {
     attributes: Vec<(String, String)>,
     content: String,
-    matrix: Option<Arc<QrMatrix>>,
+    matrix: MatrixSource,
     sensitivity: Sensitivity,
     width: Option<u32>,
     view_box: usize,
@@ -491,9 +506,24 @@ impl Svg {
         self
     }
 
-    /// The symbol; `None` for an SVG restored from the cache.
-    pub fn matrix(&self) -> Option<&QrMatrix> {
-        self.matrix.as_deref()
+    /// The symbol. An SVG restored from the cache store re-encodes it on the first call (as
+    /// PHP's `Svg::matrix()`), so a hit that never asks for it never pays for the encode.
+    ///
+    /// # Errors
+    ///
+    /// Only for an SVG restored from the cache store: as [`PendingQr::matrix`](crate::PendingQr::matrix)
+    /// when the re-encode fails (for example, a configuration changed since the render).
+    pub fn matrix(&self) -> Result<&QrMatrix, QrError> {
+        match &self.matrix {
+            MatrixSource::Ready(matrix) => Ok(matrix),
+            MatrixSource::Lazy { cell, encode } => {
+                if let Some(matrix) = cell.get() {
+                    return Ok(matrix);
+                }
+                let matrix = encode()?;
+                Ok(cell.get_or_init(|| matrix))
+            }
+        }
     }
 
     /// The content's sensitivity.
@@ -537,14 +567,17 @@ impl Svg {
         serde_json::to_string(&payload).unwrap_or_default()
     }
 
-    /// Restores a cached public SVG, its matrix re-encoded lazily by the caller; `None` when the
+    /// Restores a cached public SVG, its matrix re-encoded lazily by `encode`; `None` when the
     /// entry is unreadable.
-    pub(crate) fn from_cache_payload(payload: &str, matrix: Option<Arc<QrMatrix>>) -> Option<Self> {
+    pub(crate) fn from_cache_payload(payload: &str, encode: Reencode) -> Option<Self> {
         let payload: CachePayload = serde_json::from_str(payload).ok()?;
         Some(Self {
             attributes: payload.attributes,
             content: payload.content,
-            matrix,
+            matrix: MatrixSource::Lazy {
+                cell: OnceLock::new(),
+                encode,
+            },
             sensitivity: Sensitivity::Public,
             width: payload.width,
             view_box: payload.view_box,
@@ -573,9 +606,26 @@ mod tests {
         .unwrap()
         .with_attributes([("class", "a"), ("aria-label", "b")])
         .unwrap();
-        let restored = Svg::from_cache_payload(&svg.to_cache_payload(), None).unwrap();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = Arc::clone(&calls);
+        let encode: Reencode = Arc::new(move || {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Encoder.encode(b"HELLO", &EncodeOptions::default()).map(Arc::new)
+        });
+        let restored = Svg::from_cache_payload(&svg.to_cache_payload(), Arc::clone(&encode)).unwrap();
         assert_eq!(restored.to_markup(), svg.to_markup());
-        assert!(restored.matrix().is_none());
-        assert!(Svg::from_cache_payload("{", None).is_none());
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "restoring never encodes"
+        );
+        assert_eq!(restored.matrix().unwrap().rows(), matrix.rows());
+        assert_eq!(restored.matrix().unwrap().rows(), matrix.rows());
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "encoded once, on demand"
+        );
+        assert!(Svg::from_cache_payload("{", encode).is_none());
     }
 }

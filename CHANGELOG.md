@@ -31,6 +31,8 @@ All notable changes to `qr-for-rust-laravel` are documented in this file. The fo
 
 ### Fixed
 
+- `Svg::matrix()` returns `Result<&QrMatrix, QrError>` and works on a cache-store hit: the
+  restored SVG re-encodes its symbol on the first call, as PHP's `Svg::matrix()` does.
 - `qr:make -` encodes STDIN as raw bytes, like PHP, instead of replacing non-UTF-8 input with U+FFFD.
 - `Svg` and `QrMatrix` no longer print their markup or modules in `Debug`, so a secret payload
   never reaches a log as a scannable copy.

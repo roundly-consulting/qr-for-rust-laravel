@@ -404,7 +404,9 @@ impl PendingQr {
             Ok(store) => store.get(&key).await.ok().flatten(),
             Err(_) => None,
         };
-        if let Some(svg) = cached.and_then(|cached| Svg::from_cache_payload(&cached, None)) {
+        let (data, options, sensitivity) = (resolved.data.clone(), resolved.encode, resolved.sensitivity);
+        let reencode: crate::svg::Reencode = Arc::new(move || encode(&data, &options, sensitivity));
+        if let Some(svg) = cached.and_then(|cached| Svg::from_cache_payload(&cached, reencode)) {
             return Ok(svg);
         }
         let matrix = encode(&resolved.data, &resolved.encode, resolved.sensitivity)?;
