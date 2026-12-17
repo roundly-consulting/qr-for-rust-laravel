@@ -14,7 +14,7 @@
 //! }
 //! ```
 
-use laravel::validation::{Field, InputValue, RuleError, ValidationRule};
+use laravel::validation::{Field, RuleError, ValidationRule};
 
 use crate::enums::{ErrorCorrection, Segmentation};
 use crate::payloads::trans;
@@ -22,13 +22,16 @@ use crate::{banking, php};
 
 /// The value to check: `Ok(None)` when the rule doesn't apply, `Err(())` for a non-text value.
 fn text<'a>(field: &'a Field<'_>) -> Result<Option<std::borrow::Cow<'a, str>>, ()> {
-    match field.value {
-        None => Ok(None),
-        Some(InputValue::String(value)) if php::trim(value).is_empty() => Ok(None),
-        Some(InputValue::String(value)) => Ok(Some(value.as_str().into())),
-        Some(InputValue::Number(number)) => Ok(Some(number.as_str().to_owned().into())),
-        Some(_) => Err(()),
+    let Some(value) = field.value else {
+        return Ok(None);
+    };
+    if let Some(text) = value.as_str() {
+        return Ok((!php::trim(text).is_empty()).then(|| text.into()));
     }
+    value
+        .as_number()
+        .map(|number| Some(number.as_str().to_owned().into()))
+        .ok_or(())
 }
 
 fn reject(field: &Field<'_>, key: &str) -> RuleError {

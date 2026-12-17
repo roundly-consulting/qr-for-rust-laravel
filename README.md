@@ -26,7 +26,7 @@ PAY by square payments. Every symbol matches the PHP twin, `qr-for-laravel`, byt
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add qr-for-rust-laravel

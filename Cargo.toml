@@ -1,6 +1,6 @@
 [package]
 name = "qr-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "QR codes for Laravel Rust: a byte-exact ISO/IEC 18004 encoder, SVG rendering, typed payloads and payment QR (EPC/SEPA, PAY by square)."
@@ -25,12 +25,12 @@ mysql = ["laravel-rust/database-mysql", "package-toolkit-for-rust-laravel/mysql"
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database", "minijinja"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1" }
-crypto-for-rust-laravel = { version = "0.1" }
-money-for-rust-laravel = { version = "0.1" }
-sluggable-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database", "minijinja"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+enums-for-rust-laravel = { version = "0.2" }
+crypto-for-rust-laravel = { version = "0.2" }
+money-for-rust-laravel = { version = "0.2" }
+sluggable-for-rust-laravel = { version = "0.2" }
 crc32fast = "1"
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 regex = "1"
@@ -40,8 +40,8 @@ thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["fs", "io-util", "io-std", "rt"] }
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "minijinja"] }
-testing-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "minijinja"] }
+testing-for-rust-laravel = { version = "0.2" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.rust]
